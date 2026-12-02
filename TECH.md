@@ -48,3 +48,13 @@
 - `/api/auth/login` защищён rate-limiter (максимум 10 попыток за 15 минут с одного IP).
 - Каждый маршрут `/api/teacher/*` и `/api/admin/*` проверяется серверными гардами `requireTeacher()` и `requireAdmin()`.
 - В публичном интерфейсе (`/`) ссылки на `/admin` отсутствуют.
+
+---
+
+## 4. Стоимость инфраструктуры (0 ₸/мес)
+
+- **Vercel Hobby:** 0 ₸/мес (Next.js App Router + Route Handlers).
+- **Neon PostgreSQL (Free Tier):** 0 ₸/мес (serverless PostgreSQL).
+- **GitHub:** 0 ₸/мес (исходный код и автодеплой).
+- **ИИ-слой:** Gemini API Free Tier / OpenRouter Free Models + встроенный локальный фоллбэк (0 ₸/мес).
+- Единственная опциональная трата для колледжа - доменное имя (по желанию).
