@@ -3,11 +3,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ChevronDown,
-  ChevronUp,
   ChevronsDownUp,
   ChevronsUpDown,
+  LayoutGrid,
   Menu,
   RefreshCw,
+  Rows3,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +26,7 @@ import type {
 } from "@/types/schedule";
 
 const GROUP_STORAGE_KEY = "st_selected_group_id";
+const LAYOUT_STORAGE_KEY = "st_layout_mode";
 const POLL_INTERVAL_MS = 15_000;
 
 export function ScheduleView() {
@@ -38,10 +40,23 @@ export function ScheduleView() {
   const [viewMode, setViewMode] = useState<ViewMode>("group");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [selectedDay, setSelectedDay] = useState<number | null>(null); // null = all week
+  const [layoutMode, setLayoutMode] = useState<"list" | "grid">("list");
   const [collapsedDays, setCollapsedDays] = useState<Record<number, boolean>>({});
   const [search, setSearch] = useState("");
   const [hideEmpty, setHideEmpty] = useState(true);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    const savedLayout = window.localStorage.getItem(LAYOUT_STORAGE_KEY);
+    if (savedLayout === "list" || savedLayout === "grid") {
+      setLayoutMode(savedLayout);
+    }
+  }, []);
+
+  const handleChangeLayoutMode = (mode: "list" | "grid") => {
+    setLayoutMode(mode);
+    window.localStorage.setItem(LAYOUT_STORAGE_KEY, mode);
+  };
 
   const fetchSchedule = useCallback(async () => {
     try {
@@ -262,7 +277,7 @@ export function ScheduleView() {
           </h1>
         </div>
 
-        {/* Day Filter Bar + Collapse All */}
+        {/* Day Filter Bar + Layout Switcher + Collapse All */}
         <div className="no-print flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5" role="tablist">
             <Button
@@ -270,6 +285,7 @@ export function ScheduleView() {
               size="sm"
               variant={selectedDay === null ? "default" : "outline"}
               onClick={() => setSelectedDay(null)}
+              className="active:scale-[0.98] transition-all"
             >
               {t.allWeek}
             </Button>
@@ -279,7 +295,10 @@ export function ScheduleView() {
                 type="button"
                 size="sm"
                 variant={selectedDay === d.id ? "default" : "outline"}
-                onClick={() => setSelectedDay(d.id)}
+                onClick={() =>
+                  setSelectedDay((prev) => (prev === d.id ? null : d.id))
+                }
+                className="active:scale-[0.98] transition-all"
               >
                 {d.short}
               </Button>
@@ -287,25 +306,62 @@ export function ScheduleView() {
           </div>
 
           {selectedDay === null && (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={toggleCollapseAll}
-              className="text-xs text-muted-foreground"
-            >
-              {allCollapsed ? (
-                <>
-                  <ChevronsUpDown className="size-3.5" />
-                  {t.expandAll}
-                </>
-              ) : (
-                <>
-                  <ChevronsDownUp className="size-3.5" />
-                  {t.collapseAll}
-                </>
-              )}
-            </Button>
+            <div className="flex items-center gap-2">
+              <div
+                className="inline-flex items-center rounded-lg border border-border bg-muted p-0.5"
+                role="group"
+                aria-label={t.viewMode}
+              >
+                <button
+                  type="button"
+                  onClick={() => handleChangeLayoutMode("list")}
+                  title={t.layoutList}
+                  aria-label={t.layoutList}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-all active:scale-[0.98] ${
+                    layoutMode === "list"
+                      ? "bg-background text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Rows3 className="size-3.5" />
+                  <span className="hidden sm:inline">{t.layoutList}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleChangeLayoutMode("grid")}
+                  title={t.layoutGrid}
+                  aria-label={t.layoutGrid}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-all active:scale-[0.98] ${
+                    layoutMode === "grid"
+                      ? "bg-background text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <LayoutGrid className="size-3.5" />
+                  <span className="hidden sm:inline">{t.layoutGrid}</span>
+                </button>
+              </div>
+
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={toggleCollapseAll}
+                className="text-xs text-muted-foreground active:scale-[0.98] transition-all"
+              >
+                {allCollapsed ? (
+                  <>
+                    <ChevronsUpDown className="size-3.5" />
+                    {t.expandAll}
+                  </>
+                ) : (
+                  <>
+                    <ChevronsDownUp className="size-3.5" />
+                    {t.collapseAll}
+                  </>
+                )}
+              </Button>
+            </div>
           )}
         </div>
 
@@ -327,13 +383,21 @@ export function ScheduleView() {
 
         {/* Schedule Days */}
         {!loading && data && (
-          <div className="space-y-3">
+          <div
+            key={`${selectedDay ?? "all"}-${layoutMode}-${viewMode}-${selectedId ?? "none"}`}
+            className={`animate-in fade-in-0 slide-in-from-bottom-1 duration-200 ${
+              layoutMode === "grid" && selectedDay === null
+                ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 items-start"
+                : "space-y-3"
+            }`}
+          >
             {activeDays.map((day) => {
               const dayLessons = filteredLessons.filter(
                 (l) => l.dayOfWeek === day.id
               );
               const isCollapsed =
                 selectedDay === null ? Boolean(collapsedDays[day.id]) : false;
+              const isGrid = layoutMode === "grid" && selectedDay === null;
 
               const rowsToShow: Array<{
                 key: string;
@@ -362,7 +426,7 @@ export function ScheduleView() {
               return (
                 <section
                   key={day.id}
-                  className="rounded-lg border border-border bg-card overflow-hidden"
+                  className="rounded-lg border border-border bg-card overflow-hidden transition-colors"
                 >
                   <button
                     type="button"
@@ -385,76 +449,84 @@ export function ScheduleView() {
                     </div>
                     {selectedDay === null && (
                       <span className="no-print text-muted-foreground">
-                        {isCollapsed ? (
-                          <ChevronDown className="size-4" />
-                        ) : (
-                          <ChevronUp className="size-4" />
-                        )}
+                        <ChevronDown
+                          className={`size-4 transition-transform duration-200 ${
+                            isCollapsed ? "rotate-0" : "rotate-180"
+                          }`}
+                        />
                       </span>
                     )}
                   </button>
 
-                  {!isCollapsed && (
-                    <div className="divide-y divide-border">
-                      {rowsToShow.length === 0 ? (
-                        <div className="px-4 py-6 text-center text-sm text-muted-foreground">
-                          {search.trim() ? (
-                            <div className="space-y-2">
-                              <p>{t.emptySearch}</p>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={() => setSearch("")}
-                              >
-                                {t.resetFilters}
-                              </Button>
-                            </div>
-                          ) : (
-                            t.emptyDay
-                          )}
-                        </div>
-                      ) : (
-                        rowsToShow.map((row) => {
-                          const l = row.lesson;
-                          if (!l) {
-                            return (
-                              <div
-                                key={row.key}
-                                className="flex items-center justify-between gap-4 px-4 py-2.5 text-xs text-muted-foreground"
-                              >
-                                <span className="font-mono">{row.timeRange}</span>
-                                <span>{t.emptyDay}</span>
+                  <div
+                    className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+                      isCollapsed
+                        ? "grid-rows-[0fr] opacity-0"
+                        : "grid-rows-[1fr] opacity-100"
+                    }`}
+                  >
+                    <div className="overflow-hidden">
+                      <div className="divide-y divide-border">
+                        {rowsToShow.length === 0 ? (
+                          <div className="px-4 py-6 text-center text-sm text-muted-foreground">
+                            {search.trim() ? (
+                              <div className="space-y-2">
+                                <p>{t.emptySearch}</p>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => setSearch("")}
+                                >
+                                  {t.resetFilters}
+                                </Button>
                               </div>
-                            );
-                          }
-
-                          const subjectName =
-                            locale === "kz" ? l.subjectKz : l.subjectRu;
-
-                          return (
-                            <div
-                              key={row.key}
-                              className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3 transition-colors ${
-                                l.hasSubstitution
-                                  ? "bg-amber-500/5"
-                                  : l.isCancelled
-                                  ? "bg-destructive/5 opacity-70"
-                                  : "hover:bg-muted/30"
-                              }`}
-                            >
-                              <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-                                <div className="w-24 shrink-0">
-                                  <div className="font-mono text-xs font-medium text-foreground">
-                                    {row.timeRange}
-                                  </div>
-                                  <div className="text-[11px] text-muted-foreground">
-                                    {row.slotLabel}
-                                  </div>
+                            ) : (
+                              t.emptyDay
+                            )}
+                          </div>
+                        ) : (
+                          rowsToShow.map((row) => {
+                            const l = row.lesson;
+                            if (!l) {
+                              return (
+                                <div
+                                  key={row.key}
+                                  className="flex items-center justify-between gap-4 px-4 py-2.5 text-xs text-muted-foreground"
+                                >
+                                  <span className="font-mono">{row.timeRange}</span>
+                                  <span>{t.emptyDay}</span>
                                 </div>
+                              );
+                            }
 
-                                <div className="min-w-0 space-y-0.5">
-                                  <div className="flex flex-wrap items-center gap-2">
+                            const subjectName =
+                              locale === "kz" ? l.subjectKz : l.subjectRu;
+
+                            if (isGrid) {
+                              return (
+                                <div
+                                  key={row.key}
+                                  className={`px-4 py-3 space-y-1.5 transition-colors ${
+                                    l.hasSubstitution
+                                      ? "bg-amber-500/5"
+                                      : l.isCancelled
+                                      ? "bg-destructive/5 opacity-70"
+                                      : "hover:bg-muted/30"
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="font-mono text-xs text-muted-foreground">
+                                      {row.timeRange}
+                                    </span>
+                                    <Badge
+                                      variant="secondary"
+                                      className="font-mono text-[11px]"
+                                    >
+                                      {t.roomShort} {l.roomNumber}
+                                    </Badge>
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-1.5">
                                     <span
                                       className={`text-sm font-medium leading-snug ${
                                         l.isCancelled ? "line-through" : ""
@@ -479,44 +551,104 @@ export function ScheduleView() {
                                       </Badge>
                                     )}
                                   </div>
-
-                                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                                  <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                                     {viewMode !== "teacher" && (
-                                      <span>
-                                        {l.teacherShort}
-                                        {l.hasSubstitution &&
-                                          l.originalTeacherShort &&
-                                          l.originalTeacherShort !==
-                                            l.teacherShort && (
-                                            <span className="ml-1 line-through opacity-70">
-                                              {l.originalTeacherShort}
-                                            </span>
-                                          )}
-                                      </span>
+                                      <span>{l.teacherShort}</span>
                                     )}
                                     {viewMode !== "group" && (
                                       <span>{l.groupCode}</span>
                                     )}
-                                    {l.hasSubstitution && l.substitutionReason && (
-                                      <span className="text-amber-700 dark:text-amber-400">
-                                        {l.substitutionReason}
-                                      </span>
-                                    )}
                                   </div>
                                 </div>
-                              </div>
+                              );
+                            }
 
-                              <div className="flex items-center gap-2 sm:shrink-0 pl-[110px] sm:pl-0">
-                                <Badge variant="secondary" className="font-mono text-xs">
-                                  {t.roomShort} {l.roomNumber}
-                                </Badge>
+                            return (
+                              <div
+                                key={row.key}
+                                className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3 transition-colors ${
+                                  l.hasSubstitution
+                                    ? "bg-amber-500/5"
+                                    : l.isCancelled
+                                    ? "bg-destructive/5 opacity-70"
+                                    : "hover:bg-muted/30"
+                                }`}
+                              >
+                                <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+                                  <div className="w-24 shrink-0">
+                                    <div className="font-mono text-xs font-medium text-foreground">
+                                      {row.timeRange}
+                                    </div>
+                                    <div className="text-[11px] text-muted-foreground">
+                                      {row.slotLabel}
+                                    </div>
+                                  </div>
+
+                                  <div className="min-w-0 space-y-0.5">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span
+                                        className={`text-sm font-medium leading-snug ${
+                                          l.isCancelled ? "line-through" : ""
+                                        }`}
+                                      >
+                                        {subjectName}
+                                      </span>
+                                      {l.hasSubstitution && (
+                                        <Badge
+                                          variant="outline"
+                                          className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400 text-[10px]"
+                                        >
+                                          {t.substitutionBadge}
+                                        </Badge>
+                                      )}
+                                      {l.isCancelled && (
+                                        <Badge
+                                          variant="destructive"
+                                          className="text-[10px]"
+                                        >
+                                          {t.cancelledBadge}
+                                        </Badge>
+                                      )}
+                                    </div>
+
+                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                                      {viewMode !== "teacher" && (
+                                        <span>
+                                          {l.teacherShort}
+                                          {l.hasSubstitution &&
+                                            l.originalTeacherShort &&
+                                            l.originalTeacherShort !==
+                                              l.teacherShort && (
+                                              <span className="ml-1 line-through opacity-70">
+                                                {l.originalTeacherShort}
+                                              </span>
+                                            )}
+                                        </span>
+                                      )}
+                                      {viewMode !== "group" && (
+                                        <span>{l.groupCode}</span>
+                                      )}
+                                      {l.hasSubstitution && l.substitutionReason && (
+                                        <span className="text-amber-700 dark:text-amber-400">
+                                          {l.substitutionReason}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-2 sm:shrink-0 pl-[110px] sm:pl-0">
+                                  <Badge variant="secondary" className="font-mono text-xs">
+                                    {t.roomShort} {l.roomNumber}
+                                  </Badge>
+                                </div>
                               </div>
-                            </div>
-                          );
-                        })
-                      )}
+                            );
+                          })
+                        )}
+                      </div>
                     </div>
-                  )}
+                  </div>
                 </section>
               );
             })}
