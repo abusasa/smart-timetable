@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ru" data-skin="default-dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>РАСПИСАНИЕ</title>
+    <link id="vendorCss" rel="stylesheet" href="">
+    <link rel="stylesheet" href="./base.css">
+    <link rel="stylesheet" href="./themes.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <!-- На ПК слева живой статус; на телефоне — строка поиска и справа тема -->
+            <div class="live-pill" id="liveBanner" aria-live="polite"></div>
+
+            <div class="mobile-search-wrap mobile-only">
+                <input type="search" id="mobileSearchInput" class="input-ui" placeholder="Поиск (учитель, кабинет, предмет)...">
+            </div>
+
+            <div class="topbar-actions">
+                <button type="button" class="btn-ui desktop-only" id="openFiltersBtn">Фильтры</button>
+                <button type="button" class="btn-ui desktop-only" id="copyDayBtn">Копировать день</button>
+                <button type="button" class="btn-ui" id="openThemeBtn">Тема</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="schedule-main">
+        <section class="controls" id="controlsPanel" aria-label="Выбор группы и дня">
+            <div class="control-row">
+                <div class="field field-group">
+                    <label for="groupSelect">Твоя группа</label>
+                    <select id="groupSelect" class="input-ui"></select>
+                </div>
+
+                <div class="days-wrap">
+                    <div class="days-bar" id="daysBar" role="tablist" aria-label="Дни недели"></div>
+                </div>
+
+                <div class="summary-bar" id="summaryBar"></div>
+            </div>
+        </section>
+
+        <section id="scheduleContainer" class="week-grid" aria-live="polite"></section>
+    </main>
+
+    <footer class="footer">
+        <div class="footer-inner">
+            <span>Smart Timetable Demo College - 2026-2027</span>
+            <span>Учебная часть (демонстрационные данные)</span>
+        </div>
+    </footer>
+
+    <!-- Модальное окно: Выбор группы при первом входе на телефоне -->
+    <div class="modal-backdrop" id="onboardingModal" hidden>
+        <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="onboardingTitle">
+            <div class="modal-header">
+                <h2 id="onboardingTitle">В какой группе ты учишься?</h2>
+            </div>
+            <div class="modal-body">
+                <div class="field">
+                    <input type="search" id="onboardingSearch" class="input-ui" placeholder="Быстрый поиск группы (например, ИТ-24-1)...">
+                </div>
+                <div class="group-picker-list" id="onboardingGroupList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно: Фильтры (Поиск + галочки) -->
+    <div class="modal-backdrop" id="filtersModal" hidden>
+        <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="filtersTitle">
+            <div class="modal-header">
+                <h2 id="filtersTitle">Поиск и фильтры</h2>
+                <button type="button" class="btn-ui modal-close" data-close="filtersModal" aria-label="Закрыть">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="field">
+                    <label for="searchInput">Поиск (предмет, преподаватель, кабинет, группа)</label>
+                    <input type="search" id="searchInput" class="input-ui" placeholder="Например: Ахметов, 301, ИТ-24-1...">
+                </div>
+
+                <div class="modal-checks">
+                    <label class="toggle-chip">
+                        <input type="checkbox" id="globalSearchToggle">
+                        <span>Искать во всех группах</span>
+                    </label>
+                    <label class="toggle-chip">
+                        <input type="checkbox" id="hideEmptyToggle" checked>
+                        <span>Скрыть пустые окна</span>
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-ui" id="resetFiltersBtn">Сбросить</button>
+                <button type="button" class="btn-ui btn-primary" data-close="filtersModal">Готово</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно: Выбор оформления -->
+    <div class="modal-backdrop" id="themeModal" hidden>
+        <div class="modal-dialog modal-dialog-wide" role="dialog" aria-modal="true" aria-labelledby="themeTitle">
+            <div class="modal-header">
+                <h2 id="themeTitle">Оформление сайта</h2>
+                <button type="button" class="btn-ui modal-close" data-close="themeModal" aria-label="Закрыть">✕</button>
+            </div>
+            <div class="modal-body theme-groups" id="themeListContainer"></div>
+        </div>
+    </div>
+
+    <script src="./schedule-data.js"></script>
+    <script src="./app.js"></script>
+</body>
+</html>
