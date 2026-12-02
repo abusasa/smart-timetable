@@ -45,9 +45,9 @@ export function LiveLessonBanner({
 
   if (todayLessons.length === 0) {
     return (
-      <div className="inline-flex items-center gap-2 rounded-md border border-border bg-muted/60 px-2.5 py-1 text-xs text-muted-foreground">
+      <div className="inline-flex items-center gap-2 rounded-md border border-border bg-muted/60 px-2.5 py-1.5 sm:py-1 text-xs text-muted-foreground max-w-full">
         <Clock className="size-3.5 shrink-0" />
-        <span className="truncate">{t.liveNoMore}</span>
+        <span className="leading-snug">{t.liveNoMore}</span>
       </div>
     );
   }
@@ -61,9 +61,9 @@ export function LiveLessonBanner({
   if (ongoing) {
     const subj = locale === "kz" ? ongoing.subjectKz : ongoing.subjectRu;
     return (
-      <div className="inline-flex items-center gap-2 rounded-md border border-border bg-primary text-primary-foreground px-2.5 py-1 text-xs font-medium max-w-full">
+      <div className="inline-flex items-center gap-2 rounded-md border border-border bg-primary text-primary-foreground px-2.5 py-1.5 sm:py-1 text-xs font-medium max-w-full">
         <span className="size-1.5 rounded-full bg-emerald-400 shrink-0" />
-        <span className="truncate">
+        <span className="leading-snug">
           {t.liveNow}: {subj} ({t.roomShort} {ongoing.roomNumber})
         </span>
       </div>
@@ -82,9 +82,9 @@ export function LiveLessonBanner({
       h > 0 ? `${h} ${t.hourShort} ${m} ${t.minShort}` : `${m} ${t.minShort}`;
     const subj = locale === "kz" ? upcoming.subjectKz : upcoming.subjectRu;
     return (
-      <div className="inline-flex items-center gap-2 rounded-md border border-border bg-muted px-2.5 py-1 text-xs text-foreground max-w-full">
+      <div className="inline-flex items-center gap-2 rounded-md border border-border bg-muted px-2.5 py-1.5 sm:py-1 text-xs text-foreground max-w-full">
         <Clock className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="truncate">
+        <span className="leading-snug">
           {t.liveNext} ({upcoming.startTime}, {t.liveStartsIn} {waitStr}):{" "}
           <strong>{subj}</strong>
         </span>
@@ -93,9 +93,9 @@ export function LiveLessonBanner({
   }
 
   return (
-    <div className="inline-flex items-center gap-2 rounded-md border border-border bg-muted/60 px-2.5 py-1 text-xs text-muted-foreground">
+    <div className="inline-flex items-center gap-2 rounded-md border border-border bg-muted/60 px-2.5 py-1.5 sm:py-1 text-xs text-muted-foreground max-w-full">
       <Clock className="size-3.5 shrink-0" />
-      <span className="truncate">{t.liveTodayDone}</span>
+      <span className="leading-snug">{t.liveTodayDone}</span>
     </div>
   );
 }

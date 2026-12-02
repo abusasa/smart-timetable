@@ -50,6 +50,8 @@ export function ScheduleView() {
     const savedLayout = window.localStorage.getItem(LAYOUT_STORAGE_KEY);
     if (savedLayout === "list" || savedLayout === "grid") {
       setLayoutMode(savedLayout);
+    } else if (window.innerWidth < 768) {
+      setLayoutMode("grid");
     }
   }, []);
 
@@ -234,42 +236,50 @@ export function ScheduleView() {
     <div className="min-h-screen flex flex-col bg-background text-foreground">
       {/* Minimal Sticky Header */}
       <header className="no-print sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <Badge variant="outline" className="shrink-0 font-semibold">
-              {currentTitle}
-            </Badge>
-            <div className="min-w-0 truncate">
-              <LiveLessonBanner lessons={entityLessons} />
+        <div className="mx-auto max-w-5xl px-4 py-2.5 sm:py-3 space-y-2 sm:space-y-0">
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <Badge variant="outline" className="shrink-0 font-semibold h-7 px-2.5 text-xs">
+                {currentTitle}
+              </Badge>
+              <div className="hidden sm:block min-w-0">
+                <LiveLessonBanner lessons={entityLessons} />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={fetchSchedule}
+                aria-label="Refresh"
+                title={t.autoUpdated}
+                className="size-9 sm:size-8"
+              >
+                <RefreshCw className="size-4 text-muted-foreground" />
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() => setDrawerOpen(true)}
+                aria-label={t.menuTitle}
+                className="size-9 sm:size-8"
+              >
+                <Menu className="size-4" />
+              </Button>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={fetchSchedule}
-              aria-label="Refresh"
-              title={t.autoUpdated}
-            >
-              <RefreshCw className="size-4 text-muted-foreground" />
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={() => setDrawerOpen(true)}
-              aria-label={t.menuTitle}
-            >
-              <Menu className="size-4" />
-            </Button>
+          <div className="sm:hidden">
+            <LiveLessonBanner lessons={entityLessons} />
           </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-5 space-y-4">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-4 sm:py-5 space-y-4">
         {/* Print title */}
         <div className="hidden print:block pb-2 border-b border-border">
           <h1 className="text-lg font-semibold">
@@ -277,7 +287,7 @@ export function ScheduleView() {
           </h1>
         </div>
 
-        {/* Day Filter Bar + Layout Switcher + Collapse All */}
+        {/* Day Filter Bar + Desktop Layout Switcher + Collapse All */}
         <div className="no-print flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5" role="tablist">
             <Button
@@ -285,7 +295,7 @@ export function ScheduleView() {
               size="sm"
               variant={selectedDay === null ? "default" : "outline"}
               onClick={() => setSelectedDay(null)}
-              className="active:scale-[0.98] transition-all"
+              className="h-9 px-3 text-sm sm:h-8 sm:px-2.5 sm:text-xs active:scale-[0.98] transition-all"
             >
               {t.allWeek}
             </Button>
@@ -298,7 +308,7 @@ export function ScheduleView() {
                 onClick={() =>
                   setSelectedDay((prev) => (prev === d.id ? null : d.id))
                 }
-                className="active:scale-[0.98] transition-all"
+                className="h-9 px-3 text-sm sm:h-8 sm:px-2.5 sm:text-xs active:scale-[0.98] transition-all"
               >
                 {d.short}
               </Button>
@@ -308,7 +318,7 @@ export function ScheduleView() {
           {selectedDay === null && (
             <div className="flex items-center gap-2">
               <div
-                className="inline-flex items-center rounded-lg border border-border bg-muted p-0.5"
+                className="hidden md:inline-flex items-center rounded-lg border border-border bg-muted p-0.5"
                 role="group"
                 aria-label={t.viewMode}
               >
@@ -679,6 +689,8 @@ export function ScheduleView() {
         onChangeSearch={setSearch}
         hideEmpty={hideEmpty}
         onChangeHideEmpty={setHideEmpty}
+        layoutMode={layoutMode}
+        onChangeLayoutMode={handleChangeLayoutMode}
         onOpenOnboarding={() => setOnboardingOpen(true)}
         onCopyDay={handleCopyDay}
         copied={copied}

@@ -368,7 +368,7 @@ export function TeacherCabinet() {
                       return (
                         <div
                           key={l.id}
-                          className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-muted/30 transition-colors"
+                          className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-4 py-3 hover:bg-muted/30 transition-colors"
                         >
                           <div className="min-w-0 space-y-1">
                             <div className="flex flex-wrap items-center gap-1.5">
@@ -395,7 +395,7 @@ export function TeacherCabinet() {
                                 </Badge>
                               )}
                             </div>
-                            <div className="text-sm font-medium truncate">
+                            <div className="text-sm font-medium leading-snug">
                               {subj}
                             </div>
                           </div>
@@ -405,7 +405,7 @@ export function TeacherCabinet() {
                             size="sm"
                             variant={hasPending ? "secondary" : "outline"}
                             onClick={() => openModalForLesson(l)}
-                            className="shrink-0"
+                            className="w-full sm:w-auto shrink-0"
                           >
                             {hasPending && (
                               <span className="size-1.5 rounded-full bg-amber-500" />

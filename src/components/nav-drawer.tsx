@@ -66,6 +66,8 @@ interface NavDrawerProps {
   onChangeSearch: (q: string) => void;
   hideEmpty: boolean;
   onChangeHideEmpty: (val: boolean) => void;
+  layoutMode: "list" | "grid";
+  onChangeLayoutMode: (mode: "list" | "grid") => void;
   onOpenOnboarding: () => void;
   onCopyDay: () => void;
   copied: boolean;
@@ -88,6 +90,8 @@ export function NavDrawer({
   onChangeSearch,
   hideEmpty,
   onChangeHideEmpty,
+  layoutMode,
+  onChangeLayoutMode,
   onOpenOnboarding,
   onCopyDay,
   copied,
@@ -253,6 +257,35 @@ export function NavDrawer({
                   checked={hideEmpty}
                   onCheckedChange={onChangeHideEmpty}
                 />
+              </div>
+
+              {/* Mobile-only Layout Mode Switcher (Cards vs Rows) */}
+              <div className="md:hidden flex items-center justify-between pt-1">
+                <span className="text-sm font-normal">{t.viewMode}</span>
+                <div className="flex items-center gap-1 rounded-md border border-border bg-muted p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => onChangeLayoutMode("grid")}
+                    className={`rounded px-2 py-1 text-xs font-medium ${
+                      layoutMode === "grid"
+                        ? "bg-background text-foreground shadow-xs"
+                        : "text-muted-foreground"
+                    }`}
+                  >
+                    {t.layoutGrid}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChangeLayoutMode("list")}
+                    className={`rounded px-2 py-1 text-xs font-medium ${
+                      layoutMode === "list"
+                        ? "bg-background text-foreground shadow-xs"
+                        : "text-muted-foreground"
+                    }`}
+                  >
+                    {t.layoutList}
+                  </button>
+                </div>
               </div>
 
               <Button
