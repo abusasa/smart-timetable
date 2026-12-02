@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     title: "Smart Timetable",
   },
   icons: {
-    icon: "/icons/icon-192.png",
+    icon: "/icon.svg",
     apple: "/icons/icon-192.png",
   },
 };

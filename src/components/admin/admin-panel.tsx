@@ -15,13 +15,16 @@ import {
   Gauge,
   History,
   Languages,
+  LayoutGrid,
   LogOut,
   Menu,
   Moon,
   Plus,
   RotateCcw,
+  Rows3,
   Sparkles,
   Sun,
+  Table2,
   Terminal,
   Trash2,
 } from "lucide-react";
@@ -167,6 +170,8 @@ export function AdminPanel() {
   const [activeTab, setActiveTab] = useState<AdminTab>("editor");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [lessonsGroupFilter, setLessonsGroupFilter] = useState<number>(0);
+  const [lessonsViewMode, setLessonsViewMode] = useState<"list" | "grid" | "table">("list");
+  const [resettingDemo, setResettingDemo] = useState(false);
   const [auditTrashOnly, setAuditTrashOnly] = useState(false);
   const [restoringLogId, setRestoringLogId] = useState<number | null>(null);
   const [restoreFeedback, setRestoreFeedback] = useState<string | null>(null);
@@ -478,6 +483,21 @@ export function AdminPanel() {
       await loadGeneratorPlan();
     } finally {
       setRestoringLogId(null);
+    }
+  };
+
+  const handleResetDemo = async () => {
+    if (!window.confirm(t.resetDemoConfirm)) return;
+    setResettingDemo(true);
+    try {
+      const res = await fetch("/api/admin/reset-demo", { method: "POST" });
+      if (res.ok) {
+        await loadOverview();
+        await loadGeneratorPlan();
+        setDrawerOpen(false);
+      }
+    } finally {
+      setResettingDemo(false);
     }
   };
 
@@ -826,69 +846,207 @@ export function AdminPanel() {
               </div>
             )}
 
-            {/* TAB 2: LESSONS DATABASE */}
-            {activeTab === "lessons" && (
-              <section className="rounded-lg border border-border bg-card overflow-hidden">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-3">
-                  <div className="flex items-center gap-2">
-                    <Database className="size-4 text-muted-foreground" />
-                    <h2 className="text-sm font-semibold">{t.allLessonsTitle}</h2>
-                    <Badge variant="secondary">{data.lessons.length}</Badge>
-                  </div>
-                  <select
-                    value={lessonsGroupFilter}
-                    onChange={(e) => setLessonsGroupFilter(Number(e.target.value))}
-                    className="h-8 rounded-md border border-input bg-background px-2.5 text-xs"
-                  >
-                    <option value={0}>{t.selectGroup}: *</option>
-                    {data.groups.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.code}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="divide-y divide-border">
-                  {data.lessons
-                    .filter((l) =>
-                      lessonsGroupFilter === 0 ? true : l.groupId === lessonsGroupFilter
-                    )
-                    .map((l) => (
-                      <div
-                        key={l.id}
-                        className="flex items-center justify-between gap-2 px-4 py-2.5 text-xs hover:bg-muted/30"
+            {/* TAB 2: LESSONS DATABASE (3 VIEW MODES) */}
+            {activeTab === "lessons" && (() => {
+              const visibleLessons = data.lessons.filter((l) =>
+                lessonsGroupFilter === 0 ? true : l.groupId === lessonsGroupFilter
+              );
+              return (
+                <section className="rounded-lg border border-border bg-card overflow-hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <Database className="size-4 text-muted-foreground" />
+                      <h2 className="text-sm font-semibold">{t.allLessonsTitle}</h2>
+                      <Badge variant="secondary">{visibleLessons.length}</Badge>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="inline-flex items-center rounded-lg border border-border bg-muted p-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setLessonsViewMode("list")}
+                          title={t.layoutList}
+                          className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium ${
+                            lessonsViewMode === "list"
+                              ? "bg-background text-foreground shadow-xs"
+                              : "text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          <Rows3 className="size-3.5" />
+                          <span className="hidden sm:inline">{t.layoutList}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setLessonsViewMode("grid")}
+                          title={t.layoutGrid}
+                          className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium ${
+                            lessonsViewMode === "grid"
+                              ? "bg-background text-foreground shadow-xs"
+                              : "text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          <LayoutGrid className="size-3.5" />
+                          <span className="hidden sm:inline">{t.layoutGrid}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setLessonsViewMode("table")}
+                          title={t.layoutTable}
+                          className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium ${
+                            lessonsViewMode === "table"
+                              ? "bg-background text-foreground shadow-xs"
+                              : "text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          <Table2 className="size-3.5" />
+                          <span className="hidden sm:inline">{t.layoutTable}</span>
+                        </button>
+                      </div>
+
+                      <select
+                        value={lessonsGroupFilter}
+                        onChange={(e) => setLessonsGroupFilter(Number(e.target.value))}
+                        className="h-8 rounded-md border border-input bg-background px-2.5 text-xs"
                       >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-mono font-medium">
-                              {dayShortMap.get(l.dayOfWeek)} {l.startTime}-{l.endTime}
-                            </span>
-                            <Badge variant="secondary">{l.groupCode}</Badge>
-                            <Badge variant="outline" className="font-mono">
-                              {t.roomShort} {l.roomNumber}
-                            </Badge>
+                        <option value={0}>{t.selectGroup}: *</option>
+                        {data.groups.map((g) => (
+                          <option key={g.id} value={g.id}>
+                            {g.code}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {lessonsViewMode === "list" && (
+                    <div className="divide-y divide-border">
+                      {visibleLessons.map((l) => (
+                        <div
+                          key={l.id}
+                          className="flex items-center justify-between gap-2 px-4 py-2.5 text-xs hover:bg-muted/30"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-mono font-medium">
+                                {dayShortMap.get(l.dayOfWeek)} {l.startTime}-{l.endTime}
+                              </span>
+                              <Badge variant="secondary">{l.groupCode}</Badge>
+                              <Badge variant="outline" className="font-mono">
+                                {t.roomShort} {l.roomNumber}
+                              </Badge>
+                            </div>
+                            <div className="font-medium mt-0.5">
+                              {locale === "kz" ? l.subjectKz : l.subjectRu} -{" "}
+                              <span className="text-muted-foreground">
+                                {l.teacherShort}
+                              </span>
+                            </div>
                           </div>
-                          <div className="font-medium mt-0.5">
-                            {locale === "kz" ? l.subjectKz : l.subjectRu} -{" "}
-                            <span className="text-muted-foreground">
-                              {l.teacherShort}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            onClick={() => handleDeleteLesson(l.id)}
+                            title={t.deleteBtn}
+                          >
+                            <Trash2 className="size-3.5 text-muted-foreground" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {lessonsViewMode === "grid" && (
+                    <div className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      {visibleLessons.map((l) => (
+                        <div
+                          key={l.id}
+                          className="rounded-lg border border-border bg-background p-3 space-y-2 text-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono font-medium text-muted-foreground">
+                              {dayShortMap.get(l.dayOfWeek)} {l.startTime}
                             </span>
+                            <div className="flex items-center gap-1">
+                              <Badge variant="secondary">{l.groupCode}</Badge>
+                              <Badge variant="outline" className="font-mono">
+                                {l.roomNumber}
+                              </Badge>
+                            </div>
+                          </div>
+                          <div className="font-medium text-sm leading-snug">
+                            {locale === "kz" ? l.subjectKz : l.subjectRu}
+                          </div>
+                          <div className="flex items-center justify-between pt-1 border-t border-border">
+                            <span className="text-muted-foreground">{l.teacherShort}</span>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              onClick={() => handleDeleteLesson(l.id)}
+                              title={t.deleteBtn}
+                            >
+                              <Trash2 className="size-3.5 text-muted-foreground" />
+                            </Button>
                           </div>
                         </div>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          onClick={() => handleDeleteLesson(l.id)}
-                          title={t.deleteBtn}
-                        >
-                          <Trash2 className="size-3.5 text-muted-foreground" />
-                        </Button>
-                      </div>
-                    ))}
-                </div>
-              </section>
-            )}
+                      ))}
+                    </div>
+                  )}
+
+                  {lessonsViewMode === "table" && (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs border-collapse">
+                        <thead>
+                          <tr className="border-b border-border bg-muted/40 text-muted-foreground">
+                            <th className="py-2.5 px-3 text-left font-medium">{t.dayLabel}</th>
+                            <th className="py-2.5 px-3 text-left font-medium">{t.slotLabel}</th>
+                            <th className="py-2.5 px-3 text-left font-medium">{t.selectGroup}</th>
+                            <th className="py-2.5 px-3 text-left font-medium">{t.subjectLabel}</th>
+                            <th className="py-2.5 px-3 text-left font-medium">{t.selectTeacher}</th>
+                            <th className="py-2.5 px-3 text-left font-medium">{t.selectRoom}</th>
+                            <th className="py-2.5 px-3 text-right font-medium"></th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                          {visibleLessons.map((l) => (
+                            <tr key={l.id} className="hover:bg-muted/30">
+                              <td className="py-2 px-3 font-medium">
+                                {dayShortMap.get(l.dayOfWeek)}
+                              </td>
+                              <td className="py-2 px-3 font-mono">
+                                {l.startTime}-{l.endTime}
+                              </td>
+                              <td className="py-2 px-3">
+                                <Badge variant="secondary">{l.groupCode}</Badge>
+                              </td>
+                              <td className="py-2 px-3 font-medium">
+                                {locale === "kz" ? l.subjectKz : l.subjectRu}
+                              </td>
+                              <td className="py-2 px-3 text-muted-foreground">
+                                {l.teacherShort}
+                              </td>
+                              <td className="py-2 px-3 font-mono">{l.roomNumber}</td>
+                              <td className="py-2 px-3 text-right">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  onClick={() => handleDeleteLesson(l.id)}
+                                  title={t.deleteBtn}
+                                >
+                                  <Trash2 className="size-3.5 text-muted-foreground" />
+                                </Button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </section>
+              );
+            })()}
 
             {/* TAB 2: SMART SUBSTITUTIONS */}
             {activeTab === "subs" && (
@@ -1627,6 +1785,16 @@ export function AdminPanel() {
             <Separator />
 
             <div className="space-y-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full justify-start"
+                disabled={resettingDemo}
+                onClick={handleResetDemo}
+              >
+                <RotateCcw className="size-4" />
+                {resettingDemo ? t.resettingDemo : t.resetDemoBtn}
+              </Button>
               <Link href="/" onClick={() => setDrawerOpen(false)} className="block">
                 <Button variant="outline" className="w-full justify-start">
                   <ArrowLeft className="size-4" />
