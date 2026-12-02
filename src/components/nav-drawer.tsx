@@ -66,8 +66,8 @@ interface NavDrawerProps {
   onChangeSearch: (q: string) => void;
   hideEmpty: boolean;
   onChangeHideEmpty: (val: boolean) => void;
-  layoutMode: "list" | "grid";
-  onChangeLayoutMode: (mode: "list" | "grid") => void;
+  layoutMode: "list" | "grid" | "timeline";
+  onChangeLayoutMode: (mode: "list" | "grid" | "timeline") => void;
   onOpenOnboarding: () => void;
   onCopyDay: () => void;
   copied: boolean;
@@ -259,7 +259,7 @@ export function NavDrawer({
                 />
               </div>
 
-              {/* Mobile-only Layout Mode Switcher (Cards vs Rows) */}
+              {/* Mobile-only Layout Mode Switcher (Cards vs Rows vs Timeline) */}
               <div className="md:hidden flex items-center justify-between pt-1">
                 <span className="text-sm font-normal">{t.viewMode}</span>
                 <div className="flex items-center gap-1 rounded-md border border-border bg-muted p-0.5">
@@ -284,6 +284,17 @@ export function NavDrawer({
                     }`}
                   >
                     {t.layoutList}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChangeLayoutMode("timeline")}
+                    className={`rounded px-2 py-1 text-xs font-medium ${
+                      layoutMode === "timeline"
+                        ? "bg-background text-foreground shadow-xs"
+                        : "text-muted-foreground"
+                    }`}
+                  >
+                    {t.layoutTimeline}
                   </button>
                 </div>
               </div>

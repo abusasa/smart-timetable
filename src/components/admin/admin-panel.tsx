@@ -10,6 +10,7 @@ import {
   BookOpen,
   Bot,
   CalendarClock,
+  CalendarRange,
   CheckCircle2,
   Database,
   Gauge,
@@ -36,6 +37,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Sheet,
   SheetContent,
   SheetDescription,
@@ -44,6 +53,11 @@ import {
 } from "@/components/ui/sheet";
 import { useLocale } from "@/components/providers/locale-provider";
 import { AiAssistantSection } from "@/components/admin/ai-assistant-section";
+import {
+  TimelineView,
+  type TimelineAxis,
+  type TimelineLessonItem,
+} from "@/components/timeline-view";
 import type { ConflictCheckResult } from "@/lib/engine/conflicts";
 import type { QualityReportDTO } from "@/lib/engine/quality";
 import type { SubstituteCandidateDTO } from "@/lib/engine/smart-substitute";
@@ -52,6 +66,7 @@ import type { TeacherWorkloadDTO } from "@/lib/engine/workload";
 import type { RoomType } from "@/types/schedule";
 
 type AdminTab =
+  | "timeline"
   | "editor"
   | "lessons"
   | "subs"
@@ -109,12 +124,15 @@ interface AdminOverviewResponse {
     groupCode: string;
     teacherShort: string;
     roomNumber: string;
+    roomType: RoomType;
     subjectRu: string;
     subjectKz: string;
     slotNumber: number;
     startTime: string;
     endTime: string;
     shift: number;
+    hasSubstitution?: boolean;
+    substitutionReason?: string;
   }>;
   substitutions: Array<{
     id: number;
@@ -167,7 +185,15 @@ export function AdminPanel() {
 
   const [data, setData] = useState<AdminOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<AdminTab>("editor");
+  const [activeTab, setActiveTab] = useState<AdminTab>("timeline");
+  const [timelineDay, setTimelineDay] = useState<number>(() => {
+    const d = new Date().getDay();
+    return d >= 1 && d <= 5 ? d : 1;
+  });
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [inspectLesson, setInspectLesson] = useState<TimelineLessonItem | null>(
+    null
+  );
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [lessonsGroupFilter, setLessonsGroupFilter] = useState<number>(0);
   const [lessonsViewMode, setLessonsViewMode] = useState<"list" | "grid" | "table">("list");
@@ -523,6 +549,7 @@ export function AdminPanel() {
     icon: React.ComponentType<{ className?: string }>;
     badge?: string | number;
   }> = [
+    { id: "timeline", label: t.adminTabs.timeline, icon: CalendarRange },
     { id: "editor", label: t.adminTabs.editor, icon: CalendarClock },
     { id: "lessons", label: t.adminTabs.lessons, icon: Database },
     {
@@ -629,6 +656,60 @@ export function AdminPanel() {
             key={activeTab}
             className="animate-in fade-in-0 slide-in-from-bottom-1 duration-200"
           >
+            {/* TAB 0: INTERACTIVE NOTION TIMELINE DISPATCHER */}
+            {activeTab === "timeline" && (
+              <div className="space-y-4">
+                <TimelineView
+                  groups={data.groups}
+                  rooms={data.rooms}
+                  teachers={data.teachers}
+                  lessons={data.lessons}
+                  selectedDay={timelineDay}
+                  onChangeDay={setTimelineDay}
+                  interactive
+                  onLessonClick={(lesson) => {
+                    setInspectLesson(lesson);
+                    handleSuggestSub(lesson.id);
+                  }}
+                  onEmptySlotClick={({
+                    dayOfWeek,
+                    axis,
+                    rowId,
+                    hour,
+                  }: {
+                    dayOfWeek: number;
+                    axis: TimelineAxis;
+                    rowId: number;
+                    hour: number;
+                  }) => {
+                    setFormDay(dayOfWeek);
+                    let targetShift = 1;
+                    if (axis === "groups") {
+                      setFormGroupId(rowId);
+                      targetShift =
+                        data.groups.find((g) => g.id === rowId)?.shift ?? 1;
+                    } else if (axis === "rooms") {
+                      setFormRoomId(rowId);
+                      targetShift = hour >= 13 ? 2 : 1;
+                    } else {
+                      setFormTeacherId(rowId);
+                      targetShift = hour >= 13 ? 2 : 1;
+                    }
+
+                    const shiftSlots = data.timeSlots.filter(
+                      (s) => s.shift === targetShift
+                    );
+                    const matchedSlot =
+                      shiftSlots.find(
+                        (s) => Number(s.startTime.split(":")[0]) >= hour
+                      ) || shiftSlots[0];
+                    if (matchedSlot) setFormSlotId(matchedSlot.id);
+                    setQuickAddOpen(true);
+                  }}
+                />
+              </div>
+            )}
+
             {/* TAB 1: EDITOR & CONFLICTS */}
             {activeTab === "editor" && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
@@ -1671,6 +1752,230 @@ export function AdminPanel() {
           </div>
         )}
       </main>
+
+      {/* Quick-Add Lesson Dialog from Timeline Empty Cell */}
+      <Dialog open={quickAddOpen} onOpenChange={setQuickAddOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t.editorFormTitle}</DialogTitle>
+            <DialogDescription>{t.editorFormDesc}</DialogDescription>
+          </DialogHeader>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="space-y-1">
+              <Label className="text-xs">{t.dayLabel}</Label>
+              <select
+                value={formDay}
+                onChange={(e) => setFormDay(Number(e.target.value))}
+                className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+              >
+                {t.days.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.full}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">{t.selectGroup}</Label>
+              <select
+                value={formGroupId}
+                onChange={(e) => setFormGroupId(Number(e.target.value))}
+                className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+              >
+                {data?.groups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.code} ({g.studentCount} {t.studentsCount})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">{t.slotLabel}</Label>
+              <select
+                value={formSlotId}
+                onChange={(e) => setFormSlotId(Number(e.target.value))}
+                className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+              >
+                {data?.timeSlots.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.shift} см. {s.startTime}-{s.endTime}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">{t.subjectLabel}</Label>
+              <select
+                value={formSubjectId}
+                onChange={(e) => setFormSubjectId(Number(e.target.value))}
+                className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+              >
+                {data?.subjects.map((sb) => (
+                  <option key={sb.id} value={sb.id}>
+                    {locale === "kz" ? sb.nameKz : sb.nameRu}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">{t.selectTeacher}</Label>
+              <select
+                value={formTeacherId}
+                onChange={(e) => setFormTeacherId(Number(e.target.value))}
+                className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+              >
+                {data?.teachers.map((tc) => (
+                  <option key={tc.id} value={tc.id}>
+                    {tc.shortName}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">{t.selectRoom}</Label>
+              <select
+                value={formRoomId}
+                onChange={(e) => setFormRoomId(Number(e.target.value))}
+                className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+              >
+                {data?.rooms.map((rm) => (
+                  <option key={rm.id} value={rm.id}>
+                    {rm.number} ({rm.capacity} мест)
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {conflictCheck?.hasHardConflict && (
+            <Alert variant="destructive">
+              <AlertTitle>{t.conflictsDetectedTitle}</AlertTitle>
+              <AlertDescription className="space-y-1">
+                {conflictCheck.conflicts.map((c, idx) => (
+                  <div key={idx}>
+                    {locale === "kz" ? c.messageKz : c.messageRu}
+                  </div>
+                ))}
+              </AlertDescription>
+            </Alert>
+          )}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setQuickAddOpen(false)}
+            >
+              {t.cancelBtn}
+            </Button>
+            <Button
+              type="button"
+              disabled={savingLesson || Boolean(conflictCheck?.hasHardConflict)}
+              onClick={async () => {
+                await handleSaveLesson();
+                setQuickAddOpen(false);
+              }}
+            >
+              <Plus className="size-4" />
+              {t.saveLessonBtn}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Quick Lesson Dispatcher Dialog (Smart Substitute + Delete from Timeline) */}
+      <Dialog
+        open={Boolean(inspectLesson)}
+        onOpenChange={(open) => {
+          if (!open) setInspectLesson(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {inspectLesson &&
+                (locale === "kz"
+                  ? inspectLesson.subjectKz
+                  : inspectLesson.subjectRu)}
+            </DialogTitle>
+            <DialogDescription>
+              {inspectLesson &&
+                `${dayShortMap.get(inspectLesson.dayOfWeek)} ${
+                  inspectLesson.startTime
+                }-${inspectLesson.endTime} - ${inspectLesson.groupCode} - ${
+                  t.roomShort
+                } ${inspectLesson.roomNumber}`}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <div className="text-xs font-medium text-muted-foreground">
+              {t.subsCandidatesTitle}
+            </div>
+            {loadingCandidates ? (
+              <Skeleton className="h-20 w-full" />
+            ) : candidates.length === 0 ? (
+              <div className="text-xs text-muted-foreground">
+                {t.noConflictsDesc}
+              </div>
+            ) : (
+              <div className="divide-y divide-border rounded-md border border-border max-h-48 overflow-y-auto">
+                {candidates.slice(0, 4).map((c) => (
+                  <div
+                    key={c.teacherId}
+                    className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                  >
+                    <div>
+                      <div className="font-medium">{c.shortName}</div>
+                      <div className="text-muted-foreground">
+                        {c.hoursPerWeek} {t.hoursPerWeekUnit} - {t.roomShort}{" "}
+                        {c.recommendedRoomNumber}
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      size="xs"
+                      onClick={async () => {
+                        await handleAssignSub(c);
+                        setInspectLesson(null);
+                      }}
+                    >
+                      {t.assignSubBtn}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            {inspectLesson && (
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                className="sm:mr-auto"
+                onClick={async () => {
+                  const id = inspectLesson.id;
+                  setInspectLesson(null);
+                  await handleDeleteLesson(id);
+                }}
+              >
+                <Trash2 className="size-3.5" />
+                {t.deleteBtn}
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setInspectLesson(null)}
+            >
+              {t.closeBtn}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Burger Drawer */}
       <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>

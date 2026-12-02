@@ -66,12 +66,20 @@ export async function GET() {
     const roomMap = new Map(allRooms.map((r) => [r.id, r]));
     const subjectMap = new Map(allSubjects.map((s) => [s.id, s]));
     const slotMap = new Map(allSlots.map((s) => [s.id, s]));
+    const activeSubByLesson = new Map(
+      allSubs.filter((s) => s.status === "ACTIVE").map((s) => [s.lessonId, s])
+    );
 
     const enrichedLessons = allLessons
       .map((l) => {
         const grp = groupMap.get(l.groupId);
-        const tchr = teacherMap.get(l.teacherId);
-        const rm = roomMap.get(l.roomId);
+        const sub = activeSubByLesson.get(l.id);
+        const tchr = sub
+          ? teacherMap.get(sub.substituteTeacherId) || teacherMap.get(l.teacherId)
+          : teacherMap.get(l.teacherId);
+        const rm = sub
+          ? roomMap.get(sub.substituteRoomId) || roomMap.get(l.roomId)
+          : roomMap.get(l.roomId);
         const subj = subjectMap.get(l.subjectId);
         const slot = slotMap.get(l.timeSlotId);
         return {
@@ -79,12 +87,15 @@ export async function GET() {
           groupCode: grp?.code ?? "",
           teacherShort: tchr?.shortName ?? "",
           roomNumber: rm?.number ?? "",
+          roomType: rm?.type ?? "LECTURE",
           subjectRu: subj?.nameRu ?? "",
           subjectKz: subj?.nameKz ?? "",
           slotNumber: slot?.slotNumber ?? 1,
           startTime: slot?.startTime ?? "",
           endTime: slot?.endTime ?? "",
           shift: slot?.shift ?? 1,
+          hasSubstitution: Boolean(sub),
+          substitutionReason: sub?.reason,
         };
       })
       .sort((a, b) =>

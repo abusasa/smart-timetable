@@ -1,11 +1,14 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
+  CalendarRange,
   ChevronDown,
   ChevronsDownUp,
   ChevronsUpDown,
   LayoutGrid,
+  LogIn,
   Menu,
   RefreshCw,
   Rows3,
@@ -17,6 +20,7 @@ import { useLocale } from "@/components/providers/locale-provider";
 import { OnboardingDialog } from "@/components/onboarding-dialog";
 import { LiveLessonBanner } from "@/components/live-lesson-banner";
 import { NavDrawer } from "@/components/nav-drawer";
+import { TimelineView } from "@/components/timeline-view";
 import { exportScheduleToExcel } from "@/lib/export/excel";
 import { exportScheduleToPdf } from "@/lib/export/pdf";
 import type {
@@ -40,7 +44,7 @@ export function ScheduleView() {
   const [viewMode, setViewMode] = useState<ViewMode>("group");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [selectedDay, setSelectedDay] = useState<number | null>(null); // null = all week
-  const [layoutMode, setLayoutMode] = useState<"list" | "grid">("list");
+  const [layoutMode, setLayoutMode] = useState<"list" | "grid" | "timeline">("list");
   const [collapsedDays, setCollapsedDays] = useState<Record<number, boolean>>({});
   const [search, setSearch] = useState("");
   const [hideEmpty, setHideEmpty] = useState(true);
@@ -48,16 +52,24 @@ export function ScheduleView() {
 
   useEffect(() => {
     const savedLayout = window.localStorage.getItem(LAYOUT_STORAGE_KEY);
-    if (savedLayout === "list" || savedLayout === "grid") {
+    if (
+      savedLayout === "list" ||
+      savedLayout === "grid" ||
+      savedLayout === "timeline"
+    ) {
       setLayoutMode(savedLayout);
     } else if (window.innerWidth < 768) {
       setLayoutMode("grid");
     }
   }, []);
 
-  const handleChangeLayoutMode = (mode: "list" | "grid") => {
+  const handleChangeLayoutMode = (mode: "list" | "grid" | "timeline") => {
     setLayoutMode(mode);
     window.localStorage.setItem(LAYOUT_STORAGE_KEY, mode);
+    if (mode === "timeline" && selectedDay === null) {
+      const jsDay = new Date().getDay();
+      setSelectedDay(jsDay >= 1 && jsDay <= 5 ? jsDay : 1);
+    }
   };
 
   const fetchSchedule = useCallback(async () => {
@@ -248,6 +260,17 @@ export function ScheduleView() {
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
+              <Link href="/login">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 sm:h-8 gap-1.5 px-2.5 text-xs"
+                >
+                  <LogIn className="size-3.5" />
+                  <span>{t.loginHeaderBtn}</span>
+                </Button>
+              </Link>
               <Button
                 type="button"
                 variant="ghost"
@@ -287,14 +310,25 @@ export function ScheduleView() {
           </h1>
         </div>
 
-        {/* Day Filter Bar + Desktop Layout Switcher + Collapse All */}
+        {/* Day Filter Bar + Layout Switcher + Collapse All */}
         <div className="no-print flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5" role="tablist">
             <Button
               type="button"
               size="sm"
-              variant={selectedDay === null ? "default" : "outline"}
-              onClick={() => setSelectedDay(null)}
+              variant={
+                selectedDay === null && layoutMode !== "timeline"
+                  ? "default"
+                  : "outline"
+              }
+              onClick={() => {
+                if (layoutMode === "timeline") {
+                  handleChangeLayoutMode(
+                    window.innerWidth < 768 ? "grid" : "list"
+                  );
+                }
+                setSelectedDay(null);
+              }}
               className="h-9 px-3 text-sm sm:h-8 sm:px-2.5 sm:text-xs active:scale-[0.98] transition-all"
             >
               {t.allWeek}
@@ -305,9 +339,13 @@ export function ScheduleView() {
                 type="button"
                 size="sm"
                 variant={selectedDay === d.id ? "default" : "outline"}
-                onClick={() =>
-                  setSelectedDay((prev) => (prev === d.id ? null : d.id))
-                }
+                onClick={() => {
+                  if (layoutMode === "timeline") {
+                    setSelectedDay(d.id);
+                  } else {
+                    setSelectedDay((prev) => (prev === d.id ? null : d.id));
+                  }
+                }}
                 className="h-9 px-3 text-sm sm:h-8 sm:px-2.5 sm:text-xs active:scale-[0.98] transition-all"
               >
                 {d.short}
@@ -315,43 +353,74 @@ export function ScheduleView() {
             ))}
           </div>
 
-          {selectedDay === null && (
-            <div className="flex items-center gap-2">
-              <div
-                className="hidden md:inline-flex items-center rounded-lg border border-border bg-muted p-0.5"
-                role="group"
-                aria-label={t.viewMode}
-              >
-                <button
-                  type="button"
-                  onClick={() => handleChangeLayoutMode("list")}
-                  title={t.layoutList}
-                  aria-label={t.layoutList}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-all active:scale-[0.98] ${
-                    layoutMode === "list"
-                      ? "bg-background text-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <Rows3 className="size-3.5" />
-                  <span className="hidden sm:inline">{t.layoutList}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleChangeLayoutMode("grid")}
-                  title={t.layoutGrid}
-                  aria-label={t.layoutGrid}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-all active:scale-[0.98] ${
-                    layoutMode === "grid"
-                      ? "bg-background text-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <LayoutGrid className="size-3.5" />
-                  <span className="hidden sm:inline">{t.layoutGrid}</span>
-                </button>
-              </div>
+          <div className="flex items-center gap-2">
+            {/* Mobile quick Timeline toggle */}
+            <Button
+              type="button"
+              size="sm"
+              variant={layoutMode === "timeline" ? "default" : "outline"}
+              onClick={() =>
+                handleChangeLayoutMode(
+                  layoutMode === "timeline" ? "grid" : "timeline"
+                )
+              }
+              className="md:hidden h-9 px-3 text-xs gap-1.5"
+            >
+              <CalendarRange className="size-3.5" />
+              <span>{t.layoutTimeline}</span>
+            </Button>
 
+            {/* Desktop 3-mode switcher: List | Grid | Timeline */}
+            <div
+              className="hidden md:inline-flex items-center rounded-lg border border-border bg-muted p-0.5"
+              role="group"
+              aria-label={t.viewMode}
+            >
+              <button
+                type="button"
+                onClick={() => handleChangeLayoutMode("list")}
+                title={t.layoutList}
+                aria-label={t.layoutList}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-all active:scale-[0.98] ${
+                  layoutMode === "list"
+                    ? "bg-background text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Rows3 className="size-3.5" />
+                <span>{t.layoutList}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleChangeLayoutMode("grid")}
+                title={t.layoutGrid}
+                aria-label={t.layoutGrid}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-all active:scale-[0.98] ${
+                  layoutMode === "grid"
+                    ? "bg-background text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <LayoutGrid className="size-3.5" />
+                <span>{t.layoutGrid}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleChangeLayoutMode("timeline")}
+                title={t.layoutTimeline}
+                aria-label={t.layoutTimeline}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-all active:scale-[0.98] ${
+                  layoutMode === "timeline"
+                    ? "bg-background text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <CalendarRange className="size-3.5" />
+                <span>{t.layoutTimeline}</span>
+              </button>
+            </div>
+
+            {selectedDay === null && layoutMode !== "timeline" && (
               <Button
                 type="button"
                 size="sm"
@@ -371,8 +440,8 @@ export function ScheduleView() {
                   </>
                 )}
               </Button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
         {/* Loading Skeleton */}
@@ -391,8 +460,22 @@ export function ScheduleView() {
           </div>
         )}
 
-        {/* Schedule Days */}
-        {!loading && data && (
+        {/* Notion Timeline View */}
+        {!loading && data && layoutMode === "timeline" && (
+          <div className="animate-in fade-in-0 slide-in-from-bottom-1 duration-200">
+            <TimelineView
+              groups={data.groups}
+              rooms={data.rooms}
+              teachers={data.teachers}
+              lessons={data.lessons}
+              selectedDay={selectedDay ?? 1}
+              onChangeDay={(d) => setSelectedDay(d)}
+            />
+          </div>
+        )}
+
+        {/* Schedule Days (List / Grid) */}
+        {!loading && data && layoutMode !== "timeline" && (
           <div
             key={`${selectedDay ?? "all"}-${layoutMode}-${viewMode}-${selectedId ?? "none"}`}
             className={`animate-in fade-in-0 slide-in-from-bottom-1 duration-200 ${
