@@ -1,36 +1,72 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Smart Timetable
 
-## Getting Started
+Веб-платформа для автоматизированного составления, проверки конфликтов, замен и публикации живого расписания колледжа. Разработано для хакатона **Code Avengers** (Модуль 3).
 
-First, run the development server:
+## Возможности платформы (8/8 требований ТЗ + дополнительные фишки)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1. **Справочники:** преподаватели, учебные группы (1-я и 2-я смена), предметы (РУС/ҚАЗ), аудитории (с учётом типа и вместимости) и сетка времени занятий.
+2. **CRUD занятий:** добавление, редактирование и удаление уроков в реальном времени с сохранением в Neon PostgreSQL.
+3. **Автопроверка конфликтов:** мгновенная серверная проверка накладок по преподавателю, группе, аудитории, смене, вместимости (`capacity >= studentCount`) и типу аудитории (`LECTURE`, `COMPUTER_LAB`, `LAB`, `SEMINAR`).
+4. **3 разреза просмотра:** переключение между расписанием группы, преподавателя и аудитории.
+5. **Автогенерация и Индекс качества (0-100):** оценка расписания по 4 критериям (конфликты, вместимость, окна, баланс нагрузки) и полуавтоматическая оптимизация «окон».
+6. **Замены и Умный подбор за 3 секунды:** подбор свободных преподавателей (с приоритетом по кафедре и меньшей нагрузке) и подходящих аудиторий.
+7. **Разделение ролей (RBAC):**
+   - **Публичный доступ (`/`):** живое автообновляемое расписание с бейджами `ЗАМЕНА`, онбординг Смена -> Группа, режим Список / Сетка, сворачиваемые дни недели, RU/ҚАЗ без смены URL, светлая/тёмная тема, QR-код, PWA.
+   - **Кабинет преподавателя (`/teacher`):** личные пары, недельная нагрузка, отправка, изменение и отзыв заявок на замену.
+   - **Скрытая Админ-панель (`/admin`):** полное управление, редактор с проверкой конфликтов, умный подбор замен, автогенерация, ИИ-ассистент на Gemini API (PDF + команды с офлайн-фоллбэком) и Журнал изменений (Audit Log).
+8. **Экспорт:** Excel (`.xlsx`), PDF (с полной поддержкой кириллицы и казахских букв) и версия для печати.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+> **Важно:** в базе данных используются исключительно вымышленные демонстрационные данные (12 преподавателей, 7 групп, 9 аудиторий, 70 занятий).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Стек технологий
 
-## Learn More
+- **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, shadcn/ui, Lucide Icons
+- **Backend и БД:** Next.js Route Handlers, Neon PostgreSQL, Drizzle ORM, Zod
+- **Безопасность:** `crypto.scryptSync` + соль (`timingSafeEqual`), HMAC-SHA256 `httpOnly` сессии, rate limiting на `/api/auth/login`, серверный RBAC
+- **ИИ и экспорт:** `@google/genai` (Gemini 2.5 Flash + локальный офлайн-фоллбэк), `xlsx`, `jspdf`, `qrcode.react`
 
-To learn more about Next.js, take a look at the following resources:
+---
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Демо-доступы для проверки
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Роль | Логин | Пароль | Куда ведёт |
+|---|---|---|---|
+| Администратор | `admin` | `admin123` | `/admin` |
+| Преподаватель | `akhmetov` | `teacher123` | `/teacher` |
+| Преподаватель | `nurlanova` | `teacher123` | `/teacher` |
+| Преподаватель | `serikov` | `teacher123` | `/teacher` |
 
-## Deploy on Vercel
+Вход выполняется на странице `/login` (или по кнопке «Кабинет преподавателя» в меню навигации).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+---
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Локальный запуск
+
+1. Установите зависимости:
+   ```bash
+   npm install
+   ```
+2. Скопируйте `.env.example` в `.env.local` и заполните переменные (`DATABASE_URL` от Neon, `AUTH_SECRET`, опционально `GEMINI_API_KEY`):
+   ```bash
+   cp .env.example .env.local
+   ```
+3. Примените схему к базе данных и заполните демо-данными:
+   ```bash
+   npx drizzle-kit push
+   npx tsx src/db/seed.ts
+   ```
+4. Запустите проект:
+   ```bash
+   npm run dev
+   ```
+   Откройте [http://localhost:3000](http://localhost:3000).
+
+---
+
+## Команда и вклад участников
+
+- **Абусамат Абдулла (Backend / Architecture / Neon / Security / AI):** проектирование БД в Neon, Drizzle ORM, серверный движок конфликтов и замен, RBAC-авторизация, API-роуты и интеграция Gemini API.
+- **Участник 2 (Frontend / UI & UX):** адаптивный интерфейс, онбординг, режим Список/Сетка, бургер-меню, двуязычность RU/ҚАЗ, экспорт PDF/Excel/Print и PWA.
+- **Участник 3 (QA / Data / Presentation):** подготовка демонстрационных данных, тестирование конфликтов и вместимости аудиторий, документация и презентация проекта.
