@@ -11,6 +11,7 @@ import {
   Bot,
   CalendarClock,
   CheckCircle2,
+  Database,
   Gauge,
   History,
   Languages,
@@ -18,8 +19,10 @@ import {
   Menu,
   Moon,
   Plus,
+  RotateCcw,
   Sparkles,
   Sun,
+  Terminal,
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -45,7 +48,14 @@ import type { OptimizationPlanDTO } from "@/lib/engine/generator";
 import type { TeacherWorkloadDTO } from "@/lib/engine/workload";
 import type { RoomType } from "@/types/schedule";
 
-type AdminTab = "editor" | "subs" | "generator" | "dicts" | "ai" | "audit";
+type AdminTab =
+  | "editor"
+  | "lessons"
+  | "subs"
+  | "generator"
+  | "dicts"
+  | "ai"
+  | "audit";
 
 interface AdminOverviewResponse {
   teachers: Array<{
@@ -142,6 +152,7 @@ interface AdminOverviewResponse {
     action: string;
     entityType: string;
     summary: string;
+    diffJson?: string | null;
     createdAt: string;
   }>;
 }
@@ -155,6 +166,10 @@ export function AdminPanel() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<AdminTab>("editor");
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [lessonsGroupFilter, setLessonsGroupFilter] = useState<number>(0);
+  const [auditTrashOnly, setAuditTrashOnly] = useState(false);
+  const [restoringLogId, setRestoringLogId] = useState<number | null>(null);
+  const [restoreFeedback, setRestoreFeedback] = useState<string | null>(null);
 
   // Editor state
   const [formDay, setFormDay] = useState(1);
@@ -444,6 +459,28 @@ export function AdminPanel() {
     router.refresh();
   };
 
+  const handleRestoreLog = async (auditLogId: number) => {
+    setRestoringLogId(auditLogId);
+    setRestoreFeedback(null);
+    try {
+      const res = await fetch("/api/admin/restore", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ auditLogId }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setRestoreFeedback(json.error || "Conflict on restore");
+        return;
+      }
+      setRestoreFeedback(t.restoredText);
+      await loadOverview();
+      await loadGeneratorPlan();
+    } finally {
+      setRestoringLogId(null);
+    }
+  };
+
   const dayShortMap = useMemo(
     () => new Map<number, string>(t.days.map((d) => [d.id, d.short])),
     [t.days]
@@ -467,6 +504,7 @@ export function AdminPanel() {
     badge?: string | number;
   }> = [
     { id: "editor", label: t.adminTabs.editor, icon: CalendarClock },
+    { id: "lessons", label: t.adminTabs.lessons, icon: Database },
     {
       id: "subs",
       label: t.adminTabs.subs,
@@ -744,11 +782,78 @@ export function AdminPanel() {
 
                 <section className="rounded-lg border border-border bg-card overflow-hidden">
                   <div className="flex items-center justify-between border-b border-border bg-muted/30 px-4 py-3">
+                    <div>
+                      <h2 className="text-sm font-semibold">{t.adminTabs.lessons}</h2>
+                      <p className="text-xs text-muted-foreground">
+                        {data.groups.length} {t.dictsGroups.toLowerCase()} /{" "}
+                        {data.teachers.length} {t.dictsTeachers.toLowerCase()} /{" "}
+                        {data.rooms.length} {t.dictsRooms.toLowerCase()}
+                      </p>
+                    </div>
+                    <Badge variant="secondary">{data.lessons.length}</Badge>
+                  </div>
+                  <div className="p-4 space-y-3 text-xs">
+                    <div className="divide-y divide-border rounded-md border border-border">
+                      {data.lessons.slice(0, 6).map((l) => (
+                        <div
+                          key={l.id}
+                          className="flex items-center justify-between gap-2 px-3 py-2"
+                        >
+                          <span className="font-mono text-muted-foreground">
+                            {dayShortMap.get(l.dayOfWeek)} {l.startTime}
+                          </span>
+                          <span className="font-medium truncate flex-1">
+                            {l.groupCode} - {locale === "kz" ? l.subjectKz : l.subjectRu}
+                          </span>
+                          <Badge variant="outline" className="font-mono">
+                            {l.roomNumber}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      onClick={() => setActiveTab("lessons")}
+                    >
+                      <Database className="size-3.5" />
+                      {t.allLessonsTitle} ({data.lessons.length})
+                    </Button>
+                  </div>
+                </section>
+              </div>
+            )}
+
+            {/* TAB 2: LESSONS DATABASE */}
+            {activeTab === "lessons" && (
+              <section className="rounded-lg border border-border bg-card overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <Database className="size-4 text-muted-foreground" />
                     <h2 className="text-sm font-semibold">{t.allLessonsTitle}</h2>
                     <Badge variant="secondary">{data.lessons.length}</Badge>
                   </div>
-                  <div className="max-h-[480px] overflow-y-auto divide-y divide-border">
-                    {data.lessons.map((l) => (
+                  <select
+                    value={lessonsGroupFilter}
+                    onChange={(e) => setLessonsGroupFilter(Number(e.target.value))}
+                    className="h-8 rounded-md border border-input bg-background px-2.5 text-xs"
+                  >
+                    <option value={0}>{t.selectGroup}: *</option>
+                    {data.groups.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.code}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="divide-y divide-border">
+                  {data.lessons
+                    .filter((l) =>
+                      lessonsGroupFilter === 0 ? true : l.groupId === lessonsGroupFilter
+                    )
+                    .map((l) => (
                       <div
                         key={l.id}
                         className="flex items-center justify-between gap-2 px-4 py-2.5 text-xs hover:bg-muted/30"
@@ -756,14 +861,14 @@ export function AdminPanel() {
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="font-mono font-medium">
-                              {dayShortMap.get(l.dayOfWeek)} {l.startTime}
+                              {dayShortMap.get(l.dayOfWeek)} {l.startTime}-{l.endTime}
                             </span>
                             <Badge variant="secondary">{l.groupCode}</Badge>
                             <Badge variant="outline" className="font-mono">
                               {t.roomShort} {l.roomNumber}
                             </Badge>
                           </div>
-                          <div className="font-medium truncate mt-0.5">
+                          <div className="font-medium mt-0.5">
                             {locale === "kz" ? l.subjectKz : l.subjectRu} -{" "}
                             <span className="text-muted-foreground">
                               {l.teacherShort}
@@ -781,9 +886,8 @@ export function AdminPanel() {
                         </Button>
                       </div>
                     ))}
-                  </div>
-                </section>
-              </div>
+                </div>
+              </section>
             )}
 
             {/* TAB 2: SMART SUBSTITUTIONS */}
@@ -1301,35 +1405,108 @@ export function AdminPanel() {
               />
             )}
 
-            {/* TAB 6: AUDIT LOG */}
+            {/* TAB 7: AUDIT LOG (TERMINAL + UNDO TRASH BIN) */}
             {activeTab === "audit" && (
               <section className="rounded-lg border border-border bg-card overflow-hidden">
-                <div className="border-b border-border bg-muted/30 px-4 py-3">
-                  <h2 className="text-sm font-semibold">{t.auditTitle}</h2>
-                  <p className="text-xs text-muted-foreground">{t.auditDesc}</p>
-                </div>
-                <div className="divide-y divide-border">
-                  {data.auditLogs.map((log) => (
-                    <div
-                      key={log.id}
-                      className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <Badge variant="outline" className="font-mono text-[10px]">
-                          {log.action}
-                        </Badge>
-                        <span className="font-medium">{log.actorName}</span>
-                        <span className="text-muted-foreground truncate">
-                          {log.summary}
-                        </span>
-                      </div>
-                      <span className="font-mono text-muted-foreground">
-                        {new Date(log.createdAt).toLocaleString(
-                          locale === "kz" ? "kk-KZ" : "ru-RU"
-                        )}
-                      </span>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <Terminal className="size-4 text-muted-foreground" />
+                    <div>
+                      <h2 className="text-sm font-semibold">{t.auditTitle}</h2>
+                      <p className="text-xs text-muted-foreground">
+                        {t.auditDesc}
+                      </p>
                     </div>
-                  ))}
+                  </div>
+
+                  <div className="flex items-center gap-1 rounded-md border border-border bg-muted p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setAuditTrashOnly(false)}
+                      className={`rounded px-2.5 py-1 text-xs font-medium ${
+                        !auditTrashOnly
+                          ? "bg-background text-foreground shadow-xs"
+                          : "text-muted-foreground"
+                      }`}
+                    >
+                      {t.auditFilterAll}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAuditTrashOnly(true)}
+                      className={`rounded px-2.5 py-1 text-xs font-medium ${
+                        auditTrashOnly
+                          ? "bg-background text-foreground shadow-xs"
+                          : "text-muted-foreground"
+                      }`}
+                    >
+                      {t.auditFilterTrash}
+                    </button>
+                  </div>
+                </div>
+
+                {restoreFeedback && (
+                  <div className="border-b border-border bg-muted/40 px-4 py-2 text-xs font-medium">
+                    {restoreFeedback}
+                  </div>
+                )}
+
+                <div className="bg-zinc-950 text-zinc-100 font-mono text-xs p-4 space-y-2 max-h-[520px] overflow-y-auto">
+                  {data.auditLogs
+                    .filter((log) =>
+                      auditTrashOnly
+                        ? (log.action === "LESSON_DELETE" ||
+                            log.action === "SUBSTITUTION_CANCEL") &&
+                          Boolean(log.diffJson)
+                        : true
+                    )
+                    .map((log) => {
+                      const canRestore =
+                        (log.action === "LESSON_DELETE" ||
+                          log.action === "SUBSTITUTION_CANCEL") &&
+                        Boolean(log.diffJson);
+                      const timeStr = new Date(log.createdAt).toLocaleTimeString(
+                        locale === "kz" ? "kk-KZ" : "ru-RU"
+                      );
+                      return (
+                        <div
+                          key={log.id}
+                          className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/70 pb-1.5 last:border-b-0"
+                        >
+                          <div className="flex flex-wrap items-center gap-2 min-w-0">
+                            <span className="text-zinc-500">[{timeStr}]</span>
+                            <span className="text-emerald-400">
+                              {log.actorName}
+                            </span>
+                            <span
+                              className={
+                                canRestore
+                                  ? "text-amber-400"
+                                  : "text-sky-400"
+                              }
+                            >
+                              {log.action}
+                            </span>
+                            <span className="text-zinc-200 break-words">
+                              {log.summary}
+                            </span>
+                          </div>
+                          {canRestore && (
+                            <Button
+                              type="button"
+                              size="xs"
+                              variant="outline"
+                              disabled={restoringLogId === log.id}
+                              onClick={() => handleRestoreLog(log.id)}
+                              className="border-zinc-700 bg-zinc-900 text-zinc-100 hover:bg-zinc-800 shrink-0"
+                            >
+                              <RotateCcw className="size-3" />
+                              {t.restoreBtn}
+                            </Button>
+                          )}
+                        </div>
+                      );
+                    })}
                 </div>
               </section>
             )}

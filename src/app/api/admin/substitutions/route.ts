@@ -131,6 +131,7 @@ export async function DELETE(req: Request) {
       entityType: "SUBSTITUTION",
       entityId: parsed.data.substitutionId,
       summary: `Отменена замена #${parsed.data.substitutionId}`,
+      diff: { substitutionId: parsed.data.substitutionId },
     });
 
     return NextResponse.json({ ok: true });

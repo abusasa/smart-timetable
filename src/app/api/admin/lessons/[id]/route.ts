@@ -130,6 +130,7 @@ export async function DELETE(
       entityType: "LESSON",
       entityId: lessonId,
       summary: `Удалена пара #${lessonId}`,
+      diff: deleted,
     });
 
     return NextResponse.json({ ok: true });

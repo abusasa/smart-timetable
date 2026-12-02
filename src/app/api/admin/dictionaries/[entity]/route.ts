@@ -137,11 +137,22 @@ export async function DELETE(
       return NextResponse.json({ error: "Invalid id" }, { status: 400 });
     }
 
-    if (entity === "teachers") await db.delete(teachers).where(eq(teachers.id, id));
-    else if (entity === "groups") await db.delete(groups).where(eq(groups.id, id));
-    else if (entity === "rooms") await db.delete(rooms).where(eq(rooms.id, id));
-    else if (entity === "subjects") await db.delete(subjects).where(eq(subjects.id, id));
-    else return NextResponse.json({ error: "Unknown entity" }, { status: 404 });
+    let deletedRow: unknown = null;
+    if (entity === "teachers") {
+      [deletedRow] = await db.delete(teachers).where(eq(teachers.id, id)).returning();
+    } else if (entity === "groups") {
+      [deletedRow] = await db.delete(groups).where(eq(groups.id, id)).returning();
+    } else if (entity === "rooms") {
+      [deletedRow] = await db.delete(rooms).where(eq(rooms.id, id)).returning();
+    } else if (entity === "subjects") {
+      [deletedRow] = await db.delete(subjects).where(eq(subjects.id, id)).returning();
+    } else {
+      return NextResponse.json({ error: "Unknown entity" }, { status: 404 });
+    }
+
+    if (!deletedRow) {
+      return NextResponse.json({ error: "Record not found" }, { status: 404 });
+    }
 
     await logAudit({
       actorUserId: auth.user.userId,
@@ -151,11 +162,15 @@ export async function DELETE(
       entityType: entity.toUpperCase(),
       entityId: id,
       summary: `Удалена запись #${id} из ${entity}`,
+      diff: deletedRow,
     });
 
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error("Dictionary delete error:", err);
-    return NextResponse.json({ error: "Failed to delete item" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Cannot delete record because it is referenced in schedule" },
+      { status: 409 }
+    );
   }
 }
